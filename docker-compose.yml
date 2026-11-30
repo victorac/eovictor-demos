@@ -1,0 +1,36 @@
+# Local stack mirroring production paths (CloudFront routes /sim and /ml).
+#   docker compose up -d --build
+#   docker compose run --rm forecast-job      # populate ML results
+services:
+  sim:
+    build: ./api
+    image: demos-sim
+    ports: ["8010:8000"]
+    environment:
+      ROOT_PATH: /sim
+      ALLOWED_SEEDS: "42"
+      SIM_CACHE_SIZE: "3"
+    mem_limit: 512m
+
+  ml-api:
+    build: ./ml
+    image: demos-ml
+    ports: ["8011:8001"]
+    environment:
+      ROOT_PATH: /ml
+      STORAGE_URL: file:///data
+    volumes: ["ml-results:/data"]
+    mem_limit: 512m
+
+  forecast-job:
+    image: demos-ml
+    profiles: ["jobs"]
+    command: ["python", "-m", "ml.jobs.forecast", "--seed", "42"]
+    environment:
+      SIM_API_URL: http://sim:8000/sim
+      STORAGE_URL: file:///data
+    volumes: ["ml-results:/data"]
+    depends_on: [sim]
+
+volumes:
+  ml-results:

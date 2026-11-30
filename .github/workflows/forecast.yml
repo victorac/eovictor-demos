@@ -1,0 +1,15 @@
+# Run the monthly forecast job now (it also runs on the 1st of each month).
+name: run forecast
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run:
+    uses: victorac/eovictor/.github/workflows/run-job.yml@main
+    with:
+      app: demos
+      job: forecast
+    permissions:
+      id-token: write
+      contents: read

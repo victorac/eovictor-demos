@@ -1,0 +1,41 @@
+# Test, then build + push the sim and ml images and restart them on the host
+# (https://demos.eovictor.com/sim, /ml). The forecast job uses the new ml
+# image on its next run.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["api/**", "ml/**", ".github/workflows/deploy.yml"]
+  pull_request:
+    paths: ["api/**", "ml/**"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [api, ml]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.project }}/uv.lock
+      - run: uv sync --locked
+      - run: uv run pytest -q -W ignore
+
+  images:
+    needs: test
+    if: github.event_name != 'pull_request'
+    uses: victorac/eovictor/.github/workflows/deploy-container.yml@main
+    with:
+      app: demos
+      images: '{"sim": "api", "ml": "ml"}'
+    permissions:
+      id-token: write
+      contents: read
