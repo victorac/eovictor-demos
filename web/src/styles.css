@@ -186,3 +186,11 @@ a.demo-card:hover { text-decoration: none; border-color: var(--accent); transfor
   .kpi .value { font-size: 1.3rem; }
   .card.kpi { padding: 14px; }
 }
+
+/* Purchase plan */
+.pill.bad-pill { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.pill.warn-pill { background: color-mix(in srgb, #d4a106 18%, transparent); color: #b8860b; }
+.slider { display: grid; gap: 8px; font-size: 0.9rem; }
+.slider input[type="range"] { width: 100%; accent-color: var(--accent); }
+.link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0; }
+.whatif { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }

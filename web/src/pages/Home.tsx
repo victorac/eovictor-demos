@@ -1,13 +1,10 @@
 import { Link } from "react-router-dom";
-import { api, type Health, type Network, useJSON } from "../api";
+import { api, purchaseApi, type Health, type Network, useJSON } from "../api";
+import type { NetworkPlan } from "../purchase";
 import { FanChart } from "../components/FanChart";
 import { monthLabel } from "../format";
 
 const SOON = [
-  {
-    title: "Purchase recommendations",
-    text: "Monthly order suggestions per franchise store and SKU, balancing forecast demand, stock on hand, in-transit orders and case packs.",
-  },
   {
     title: "Coupon and resale anomalies",
     text: "Hourly e-commerce orders screened for coupon abuse and resellers: unusual baskets, shared addresses and bursts of discounted orders.",
@@ -44,6 +41,15 @@ export default function Home() {
           </p>
           <span>Open the demo →</span>
         </Link>
+        <Link to="/recommendations" className="card demo-card">
+          <div className="thumb"><PlanThumb /></div>
+          <div className="controls"><h2>Purchase recommendations</h2><span className="pill live">Live</span></div>
+          <p className="muted">
+            Monthly order plans per store and SKU. They weigh forecast demand and its uncertainty against margins, stock
+            on hand, case packs and each store's budget, and you can try other budgets yourself.
+          </p>
+          <span>Open the demo →</span>
+        </Link>
         {SOON.map((d) => (
           <div key={d.title} className="card demo-card soon">
             <div className="thumb skeleton" style={{ minHeight: 120, animation: "none" }} />
@@ -63,5 +69,23 @@ export default function Home() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Budget vs order value for each store, as a small bar strip. */
+function PlanThumb() {
+  const r = useJSON<NetworkPlan>(purchaseApi.network);
+  if (!r.data) return <div className="skeleton" style={{ minHeight: 120 }} />;
+  const stores = [...r.data.stores].sort((a, b) => b.budget - a.budget);
+  const max = stores[0].budget;
+  return (
+    <svg viewBox={`0 0 ${stores.length * 6} 100`} preserveAspectRatio="none" width="100%" height="120" aria-hidden>
+      {stores.map((s, i) => (
+        <g key={s.store_id}>
+          <rect x={i * 6} y={100 - (s.budget / max) * 96} width={4} height={(s.budget / max) * 96} fill="var(--border)" />
+          <rect x={i * 6} y={100 - (s.order_value / max) * 96} width={4} height={(s.order_value / max) * 96} fill="var(--accent)" opacity={0.85} />
+        </g>
+      ))}
+    </svg>
   );
 }

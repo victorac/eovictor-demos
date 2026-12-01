@@ -43,6 +43,11 @@ class LakeReader:
         t = self._dim("transitions")
         return t[t["effective"] <= self.current].reset_index(drop=True)
 
+    def inventory(self) -> pd.DataFrame:
+        """Stock per store x SKU at the start of the current month."""
+        path = f"{self.root}/inventory/month={self.current}"
+        return ds.dataset(path, filesystem=self.fs, format="parquet").to_table().to_pandas()
+
     def store_sku_sales(self) -> pd.DataFrame:
         """Monthly units per (store, SKU) for every complete month before the current one."""
         part = ds.partitioning(flavor="hive", schema=pa.schema([("month", pa.string())]))

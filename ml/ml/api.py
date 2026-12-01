@@ -94,6 +94,18 @@ def forecast_store(store_id: str, seed: int = Seed, month: str | None = Month):
     return _read(f"forecasts/{seed}/{_month(seed, month)}/stores/{store_id}.json")
 
 
+@app.get("/purchase/network", tags=["purchase"])
+def purchase_network(seed: int = Seed, month: str | None = Month):
+    """Purchase plan summary for every store: budget, order value, fill rate."""
+    return _read(f"forecasts/{seed}/{_month(seed, month)}/purchase/network.json")
+
+
+@app.get("/purchase/store/{store_id}", tags=["purchase"])
+def purchase_store(store_id: str, seed: int = Seed, month: str | None = Month):
+    """One store's order lines, with the demand quantiles and costs needed to re-plan."""
+    return _read(f"forecasts/{seed}/{_month(seed, month)}/purchase/stores/{store_id}.json")
+
+
 # Behind CloudFront the API lives under a path prefix (/ml) that is forwarded
 # unchanged, so mount the app there.
 server = app

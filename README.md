@@ -6,7 +6,7 @@ All data is synthetic, produced by a deterministic, clock-driven simulator.
 | Demo | Status |
 |---|---|
 | Hierarchical demand forecast (region → store → SKU) | [live](https://demos.eovictor.com/forecast) |
-| Monthly purchase recommendations for franchise stores | planned |
+| Monthly purchase recommendations for franchise stores | [live](https://demos.eovictor.com/recommendations) |
 | E-commerce coupon/resale anomaly detection | planned |
 
 ## Layout

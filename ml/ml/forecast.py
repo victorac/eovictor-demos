@@ -23,6 +23,8 @@ H = 3
 Z80 = 1.2816
 BASELINE = "SeasonalNaive"
 N_BOOT = 200
+# Demand quantiles kept for the first horizon month (purchase planning).
+Q_LEVELS = np.round(np.arange(0.05, 0.951, 0.05), 2)
 
 
 # --------------------------------------------------------------------------- hierarchy
@@ -160,7 +162,8 @@ def _pcg(A_mv, b: np.ndarray, diag: np.ndarray, tol: float = 1e-8, maxiter: int 
 
 
 def reconcile(base: BaseForecast, hier: Hierarchy, seed: int = 0) -> dict[str, np.ndarray]:
-    """Returns node x H arrays: p10, p50, p90, base."""
+    """Returns node x H arrays p10, p50, p90, base, and q0: node x Q_LEVELS
+    demand quantiles for the first horizon month, centred on the reconciled mean."""
     S, St = hier.S, hier.S.T.tocsr()
     yhat = base.mean.reindex(hier.nodes).fillna(0).to_numpy()
     sigma = base.sigma.reindex(hier.nodes).fillna(1e-6).to_numpy()
@@ -190,7 +193,9 @@ def reconcile(base: BaseForecast, hier: Hierarchy, seed: int = 0) -> dict[str, n
     rs = rec(samples.reshape(n, h * B)).reshape(n, h, B)
     rs = np.clip(rs, 0, None)
     p10, p90 = np.percentile(rs, 10, axis=2), np.percentile(rs, 90, axis=2)
-    return {"p50": mean, "p10": np.minimum(p10, mean), "p90": np.maximum(p90, mean), "base": yhat}
+    q0 = np.percentile(rs[:, 0, :], Q_LEVELS * 100, axis=1).T  # node x Q
+    q0 = np.clip(q0 + (mean[:, :1] - np.median(rs[:, 0, :], axis=1, keepdims=True)), 0, None)
+    return {"p50": mean, "p10": np.minimum(p10, mean), "p90": np.maximum(p90, mean), "base": yhat, "q0": q0}
 
 
 # --------------------------------------------------------------------------- inputs

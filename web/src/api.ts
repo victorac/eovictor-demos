@@ -73,3 +73,8 @@ export const api = {
   network: "/ml/forecast/network",
   store: (id: string) => `/ml/forecast/store/${encodeURIComponent(id)}`,
 };
+
+export const purchaseApi = {
+  network: "/ml/purchase/network",
+  store: (id: string) => `/ml/purchase/store/${encodeURIComponent(id)}`,
+};

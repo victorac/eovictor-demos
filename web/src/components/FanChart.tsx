@@ -5,7 +5,7 @@ import { compact, monthLabel, num, parseMonth } from "../format";
 
 type Row = { date: Date; month: string; units?: number; p10?: number; p50?: number; p90?: number };
 
-function useThemeColors() {
+export function useThemeColors() {
   const read = () => {
     const s = getComputedStyle(document.documentElement);
     const v = (k: string) => s.getPropertyValue(k).trim();
@@ -21,7 +21,7 @@ function useThemeColors() {
   return c;
 }
 
-function useWidth(ref: React.RefObject<HTMLElement | null>) {
+export function useWidth(ref: React.RefObject<HTMLElement | null>) {
   const [w, setW] = useState(0);
   useEffect(() => {
     if (!ref.current) return;

@@ -18,3 +18,8 @@ export function monthLabel(m: string, long = false) {
 }
 
 export const parseMonth = (m: string) => new Date(`${m}-01T00:00:00Z`);
+
+const brl = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const brlC = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+export const money = (v: number) => `R$ ${brl.format(v)}`;
+export const moneyCompact = (v: number) => (Math.abs(v) >= 10_000 ? `R$ ${brlC.format(v)}` : money(v));

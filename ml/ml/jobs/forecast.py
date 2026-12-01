@@ -23,7 +23,9 @@ import numpy as np
 import pandas as pd
 
 from ml.forecast import H, run_forecast, splice_transitions
+from ml.forecast import Q_LEVELS
 from ml.lake import LakeReader
+from ml.purchase import Params, build_lines, plan_store
 from ml.storage import Storage, get_storage
 
 log = logging.getLogger("forecast-job")
@@ -101,10 +103,55 @@ def run(storage: Storage, client: LakeReader, seed: int) -> dict:
             for lvl, g in bt.groupby("level")
         },
     }
+    summary["purchase"] = write_purchase(storage, prefix, client, wide, hier, rec, skus, stores, transitions, current)
     storage.put_json(f"{prefix}/summary.json", summary)
     storage.put_json(f"forecasts/{seed}/latest.json", {"month": current})
     log.info("done in %.0fs", summary["duration_s"])
     return summary
+
+
+def _json(v):
+    """Plain JSON value: numpy scalars to Python, NaN/inf to null."""
+    v = v.item() if hasattr(v, "item") else v
+    return None if isinstance(v, float) and not np.isfinite(v) else v
+
+
+def write_purchase(storage, prefix, client, wide, hier, rec, skus, stores, transitions, current) -> dict:
+    """Budget-constrained order plan per store (see ml.purchase)."""
+    inventory = client.inventory()
+    params = Params()
+    nodes, q0, p50 = hier.nodes, rec["q0"], rec["p50"][:, 0]
+    rows = []
+    for _, st in stores.iterrows():
+        lines, q, budget = build_lines(st["store_id"], skus, inventory, wide, nodes, q0, p50, current, transitions)
+        if lines.empty:
+            continue
+        plan, s = plan_store(lines, q, budget, params)
+        rows.append({"store_id": st["store_id"], "name": st["name"], "region": st["region"], **s})
+        storage.put_json(
+            f"{prefix}/purchase/stores/{st['store_id']}.json",
+            {
+                "month": current, "store_id": st["store_id"], "name": st["name"], "region": st["region"],
+                "summary": s,
+                "params": {"holding_factor": params.holding_factor, "min_line_value": params.min_line_value, "budget": round(budget, 2)},
+                "q_levels": Q_LEVELS.tolist(),
+                "lines": [
+                    {**{k: _json(v) for k, v in r.items()}, "q": [round(float(x), 1) for x in qi]}
+                    for r, qi in zip(plan.to_dict(orient="records"), q)
+                ],
+            },
+        )
+    net = pd.DataFrame(rows)
+    totals = {
+        "budget": round(float(net["budget"].sum()), 2),
+        "order_value": round(float(net["order_value"].sum()), 2),
+        "unconstrained_value": round(float(net["unconstrained_value"].sum()), 2),
+        "overstock_value": round(float(net["overstock_value"].sum()), 2),
+        "stores_constrained": int((net["shadow_price"] > 0).sum()),
+    }
+    storage.put_json(f"{prefix}/purchase/network.json", {"month": current, "totals": totals, "stores": rows})
+    log.info("purchase plan: R$%.0f of R$%.0f budget", totals["order_value"], totals["budget"])
+    return totals
 
 
 def main() -> None:
