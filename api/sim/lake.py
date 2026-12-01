@@ -28,14 +28,21 @@ class Lake:
         self.fs, root = fs.FileSystem.from_uri(url)
         self.root = root.rstrip("/")
         self.url = url
+        self.local = isinstance(self.fs, fs.LocalFileSystem)
 
     def _p(self, key: str) -> str:
         return f"{self.root}/{key}"
 
+    def _mkdirs(self, path: str) -> None:
+        # Object stores have no folders (and create_dir on S3 needs HeadBucket,
+        # which a prefix-scoped role can't do).
+        if self.local:
+            self._mkdirs(path)
+
     def write_parquet(self, key: str, df: pd.DataFrame) -> None:
         table = pa.Table.from_pandas(df, preserve_index=False)
         path = self._p(key)
-        self.fs.create_dir(path.rsplit("/", 1)[0], recursive=True)
+        self._mkdirs(path)
         pq.write_table(table, path, filesystem=self.fs, compression="zstd")
 
     def read_parquet(self, key: str) -> pd.DataFrame:
@@ -43,7 +50,7 @@ class Lake:
 
     def write_json(self, key: str, obj) -> None:
         path = self._p(key)
-        self.fs.create_dir(path.rsplit("/", 1)[0], recursive=True)
+        self._mkdirs(path)
         with self.fs.open_output_stream(path) as f:
             f.write(json.dumps(obj).encode())
 
