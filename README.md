@@ -5,7 +5,7 @@ All data is synthetic, produced by a deterministic, clock-driven simulator.
 
 | Demo | Status |
 |---|---|
-| Hierarchical demand forecast (region → store → SKU) | planned |
+| Hierarchical demand forecast (region → store → SKU) | [live](https://demos.eovictor.com/forecast) |
 | Monthly purchase recommendations for franchise stores | planned |
 | E-commerce coupon/resale anomaly detection | planned |
 
@@ -18,7 +18,7 @@ All data is synthetic, produced by a deterministic, clock-driven simulator.
 - `ml/`: ML service (uv). Reads the lake's published tables like a client's data platform
   - `ml/jobs/`: scheduled batch jobs (ECS/Fargate scheduled tasks in production)
   - `ml/api.py`: read-only API serving job results from storage (S3 in production)
-- `web/`: SvelteKit front end (to come)
+- `web/`: React + Vite front end (Observable Plot charts), a static SPA on CloudFront
 - `docs/`: method write-ups
 
 ## How the simulation works
@@ -58,6 +58,7 @@ cd api && uv run python -m sim.jobs.generate                 # build/extend the 
 cd api && uv run uvicorn app.main:server --port 8000         # data API
 cd ml  && uv run python -m ml.jobs.forecast --seed 42        # monthly forecast job
 cd ml  && uv run uvicorn ml.api:server --port 8001          # ML results API
+cd web && npm run dev                                      # front end; proxies /sim and /ml to production
 ```
 
 Or the whole stack in Docker: `docker compose up -d --build`, then

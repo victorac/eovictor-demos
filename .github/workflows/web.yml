@@ -1,0 +1,22 @@
+# Build the React front end and deploy it to demos.eovictor.com.
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: victorac/eovictor/.github/workflows/deploy-static.yml@main
+    with:
+      app: demos
+      working-directory: web
+      node-version: "22"
+      build: npm ci && npm run build
+      dist: web/dist
+      immutable: "assets/*" # Vite content-hashes everything under assets/
+    permissions:
+      id-token: write
+      contents: read
