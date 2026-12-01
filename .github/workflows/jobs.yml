@@ -1,0 +1,22 @@
+# Run one of the demos jobs now. Both also run on a schedule (apps.yaml in
+# victorac/eovictor): generate daily at 03:00 UTC, forecast on the 1st.
+name: run job
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: generate = append new days to the data lake; forecast = refit the monthly forecast
+        type: choice
+        options: [generate, forecast]
+        default: generate
+
+jobs:
+  run:
+    uses: victorac/eovictor/.github/workflows/run-job.yml@main
+    with:
+      app: demos
+      job: ${{ inputs.job }}
+    permissions:
+      id-token: write
+      contents: read

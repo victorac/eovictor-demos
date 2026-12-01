@@ -38,7 +38,7 @@ def current_period(as_of: str | None = None) -> pd.Period:
     return pd.Period(as_of, freq="M") if as_of else pd.Timestamp.now().to_period("M")
 
 
-def _structural(world: World) -> dict[str, np.ndarray]:
+def structural(world: World) -> dict[str, np.ndarray]:
     """Time-invariant arrays of shape (S,), (K,) or (S, K)."""
     st, sk = world.stores, world.skus
     cat_idx = sk["category"].map({c: i for i, c in enumerate(CATEGORIES)}).to_numpy()
@@ -100,47 +100,44 @@ def _simulate_month(world: World, a: dict, t: int) -> dict[str, np.ndarray]:
     return {"units": units, "promo": np.broadcast_to(promo, (S, K)), "active": mu > 0}
 
 
+def month_frame(world: World, a: dict, t: int) -> pd.DataFrame:
+    """Sales for month index t: one row per active (store, SKU)."""
+    m = _simulate_month(world, a, t)
+    S, K = a["aff"].shape
+    si, ki = np.nonzero(m["active"])
+    units = m["units"][si, ki]
+    promo = m["promo"][si, ki]
+    price = a["price"][ki] * np.where(promo, 1 - PROMO_DISCOUNT, 1.0)
+    return pd.DataFrame(
+        {
+            "month": str(HISTORY_START + t),
+            "store_id": world.stores["store_id"].to_numpy()[si],
+            "sku_id": world.skus["sku_id"].to_numpy()[ki],
+            "units": units.astype(int),
+            "revenue": np.round(units * price, 2),
+            "promo": promo,
+            "region": world.stores["region"].to_numpy()[si],
+            "category": world.skus["category"].to_numpy()[ki],
+            "unit_price": np.round(price, 2),
+        }
+    )
+
+
 @lru_cache(maxsize=CACHE_SIZE)
 def sales_history(cfg: WorldConfig = WorldConfig(), as_of: str | None = None) -> pd.DataFrame:
     """Long table of monthly sales: one row per active (month, store, SKU)."""
     world = build_world(cfg)
-    a = _structural(world)
+    a = structural(world)
     n_months = (current_period(as_of) - HISTORY_START).n
-    store_ids, sku_ids = world.stores["store_id"].to_numpy(), world.skus["sku_id"].to_numpy()
-    S, K = a["aff"].shape
-    si, ki = np.meshgrid(np.arange(S), np.arange(K), indexing="ij")
-
-    frames = []
-    for t in range(n_months):
-        m = _simulate_month(world, a, t)
-        mask = m["active"]
-        units = m["units"][mask]
-        price = a["price"][ki[mask]] * np.where(m["promo"][mask], 1 - PROMO_DISCOUNT, 1.0)
-        frames.append(
-            pd.DataFrame(
-                {
-                    "month": str(HISTORY_START + t),
-                    "store_id": store_ids[si[mask]],
-                    "sku_id": sku_ids[ki[mask]],
-                    "units": units.astype(int),
-                    "revenue": np.round(units * price, 2),
-                    "promo": m["promo"][mask],
-                }
-            )
-        )
-    df = pd.concat(frames, ignore_index=True)
-    meta = world.stores.set_index("store_id")["region"]
-    cats = world.skus.set_index("sku_id")["category"]
-    df["region"] = df["store_id"].map(meta)
-    df["category"] = df["sku_id"].map(cats)
-    return df
+    df = pd.concat([month_frame(world, a, t) for t in range(n_months)], ignore_index=True)
+    return df.drop(columns="unit_price")
 
 
 @lru_cache(maxsize=CACHE_SIZE)
 def inventory_snapshot(cfg: WorldConfig = WorldConfig(), as_of: str | None = None) -> pd.DataFrame:
     """On-hand and in-transit stock per store x SKU at the start of the current month."""
     world = build_world(cfg)
-    a = _structural(world)
+    a = structural(world)
     t = (current_period(as_of) - HISTORY_START).n
     r = rng(cfg.seed, "inventory", t)
     mu = expected_demand(world, a, t - 1)

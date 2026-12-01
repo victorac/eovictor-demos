@@ -11,7 +11,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked
 
 ENV PATH="/app/.venv/bin:$PATH"
-RUN useradd --create-home app
+RUN useradd --create-home app && mkdir /lake && chown app /lake
 USER app
 
 EXPOSE 8000

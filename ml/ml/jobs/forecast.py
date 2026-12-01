@@ -2,7 +2,7 @@
 
     uv run python -m ml.jobs.forecast --seed 42 [--as-of 2026-11]
 
-Pulls sales from the simulation API, fits and reconciles the full hierarchy,
+Reads monthly sales from the data lake, fits and reconciles the full hierarchy,
 and writes results to storage:
 
     forecasts/{seed}/{month}/network.json      total, regions, stores
@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from ml.forecast import H, run_forecast, splice_transitions
-from ml.sim_client import SimClient
+from ml.lake import LakeReader
 from ml.storage import Storage, get_storage
 
 log = logging.getLogger("forecast-job")
@@ -49,13 +49,13 @@ def _series(node, i, level, wide, base, rec, months, labels) -> dict:
     }
 
 
-def run(storage: Storage, client: SimClient, seed: int) -> dict:
+def run(storage: Storage, client: LakeReader, seed: int) -> dict:
     t0 = time.time()
     meta = client.meta()
     current = meta["current_month"]
     stores, skus = meta["stores"], meta["skus"]
-    log.info("extracting sales for %d stores (current month %s)", len(stores), current)
-    sales = client.store_sku_sales(list(stores["store_id"]))
+    log.info("reading sales for %d stores (current month %s)", len(stores), current)
+    sales = client.store_sku_sales()
     transitions = client.transitions()
     sales = splice_transitions(sales, transitions, skus, current)
 
@@ -109,13 +109,16 @@ def run(storage: Storage, client: SimClient, seed: int) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--seed", type=int, default=42, help="must match the seed the lake was generated with")
     p.add_argument("--as-of", default=None)
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     warnings.filterwarnings("ignore")
     os.environ["PYTHONWARNINGS"] = "ignore"  # also silence worker processes
-    run(get_storage(), SimClient(seed=args.seed, as_of=args.as_of), args.seed)
+    lake = LakeReader(as_of=args.as_of)
+    if lake.manifest["seed"] != args.seed:
+        raise SystemExit(f"the lake holds seed {lake.manifest['seed']}, not {args.seed}")
+    run(get_storage(), lake, args.seed)
 
 
 if __name__ == "__main__":

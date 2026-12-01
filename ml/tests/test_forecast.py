@@ -59,3 +59,25 @@ def test_local_storage_roundtrip(tmp_path):
     assert s.get_json("a/b.json") == {"x": 1}
     assert s.get_json("missing.json") is None
     assert json.loads((tmp_path / "a/b.json").read_text()) == {"x": 1}
+
+
+def test_lake_reader(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from ml.lake import LakeReader
+
+    r = tmp_path / "retail"
+    (r / "dims").mkdir(parents=True)
+    (r / "_manifest.json").write_text(json.dumps({"seed": 1, "current_month": "2025-03", "through": "2025-03-04"}))
+    pq.write_table(pa.table({"store_id": ["S1"], "region": ["North"]}), r / "dims/stores.parquet")
+    pq.write_table(pa.table({"sku_id": ["A", "B"], "launch": ["2024-01", "2025-06"]}), r / "dims/skus.parquet")
+    pq.write_table(pa.table({"from_sku": ["A"], "to_sku": ["B"], "effective": ["2025-06"], "transfer_ratio": [1.0]}), r / "dims/transitions.parquet")
+    for m in ["2025-01", "2025-02", "2025-03"]:
+        (r / f"sales_monthly/month={m}").mkdir(parents=True)
+        pq.write_table(pa.table({"store_id": ["S1"], "sku_id": ["A"], "units": [3], "revenue": [9.0]}), r / f"sales_monthly/month={m}/part-0.parquet")
+
+    lake = LakeReader(f"file://{tmp_path}")
+    assert list(lake.meta()["skus"]["sku_id"]) == ["A"] and lake.transitions().empty
+    assert lake.store_sku_sales()["month"].tolist() == ["2025-01", "2025-02"]
+    assert LakeReader(f"file://{tmp_path}", as_of="2025-02").store_sku_sales()["month"].tolist() == ["2025-01"]
