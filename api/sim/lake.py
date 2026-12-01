@@ -37,7 +37,7 @@ class Lake:
         # Object stores have no folders (and create_dir on S3 needs HeadBucket,
         # which a prefix-scoped role can't do).
         if self.local:
-            self._mkdirs(path)
+            self.fs.create_dir(path.rsplit("/", 1)[0], recursive=True)
 
     def write_parquet(self, key: str, df: pd.DataFrame) -> None:
         table = pa.Table.from_pandas(df, preserve_index=False)
